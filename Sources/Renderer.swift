@@ -78,17 +78,19 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             if (part == 0) m = smoothstep(.12, .2, -dorsal - .1);
             if (part == 1) m = smoothstep(.0, .1, -dorsal - .15);
             if (part == 7) m = 1;
-            if (part == 4 || part == 6) m = smoothstep(u.p3.z == 7 ? .25 : .72, u.p3.z == 7 ? .42 : .76, T);
-            if (part == 9) m = smoothstep(u.p3.z == 6 ? .65 : .74, u.p3.z == 6 ? .82 : .76, T);
+            if (part == 4 || part == 6) m = smoothstep(u.p3.z == 7 ? .25 : (u.p3.z == 6 ? .52 : .72), u.p3.z == 7 ? .42 : (u.p3.z == 6 ? .78 : .76), T);
+            if (part == 9) m = u.p3.z == 6 ? max(smoothstep(.55, .78, T), smoothstep(.10, .45, -dorsal) * .9) : smoothstep(.74, .76, T);
             if (part == 2 && hh > 0 && f > 0) {
                 m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * ((u.p3.z == 1 || u.p3.z == 6 || u.p3.z == 7) ? 0.0 : 1.0));
                 if (u.p3.z == 6) {
-                    float cheeks = smoothstep(.0, .09, .58 - length(float2((abs(l) - .34) * .85, uu + .46)));
-                    float maro = 1 - smoothstep(.07, .12, length(float2((abs(l) - .42) * 1.1, (uu - .40) * 1.35)));
-                    m = max(m, max(cheeks, maro));
+                    float bridge = (1.0 - smoothstep(.13, .26, abs(l))) * smoothstep(-.46, -.10, uu);
+                    float cheeks = smoothstep(.0, .09, .62 - length(float2((abs(l) - .40) * .85, uu + .38)));
+                    float chin = smoothstep(.0, .07, .42 - length(float2(l * .95, uu + .58)));
+                    float maro = 1 - smoothstep(.055, .095, length(float2((abs(l) - .39) * 1.15, (uu - .34) * 1.45)));
+                    m = max(max(cheeks * (1.0 - bridge * .90), chin), maro);
                 }
             }
-            if (part == 12) m = (u.p3.z == 6 || u.p3.z == 7) ? 1.0 : step(dorsal, .25);
+            if (part == 12) m = u.p3.z == 6 ? (w.info.w != 0 ? 1.0 : smoothstep(.54, .18, dorsal)) : (u.p3.z == 7 ? 1.0 : step(dorsal, .25));
         } else if (pat == 3) {
             if (part == 0) m = step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);
             if (part == 2 && hh > 0) m = step(.0, l * 1.1 + uu * .55 - .28 + .06 * sin(uu * 9));
@@ -175,6 +177,10 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             col = mix(col, float3(.95, .50, .52), cover(max(mth, (length((g + float2(0, .22 * k)) / float2(.13, .12)) - 1) * .12), fa));
             float tooth = max(abs(abs(l) - .09) - .035 * clamp((g.y + .02) / (.12 * k) , 0.0, 1.0), -g.y - .02);
             col = mix(col, float3(1), cover(max(tooth, mth), fa) * step(.4, k));
+        } else if (u.p3.z == 6 && f > .25) {                                   // gentle Shiba ":3" smile
+            float2 sm = float2(abs(l) - .09, uu + .39);
+            float smile = max(abs(length(sm / float2(1.0, .82)) - .095) - .018, sm.y - .02);
+            col = mix(col, float3(.16, .10, .09), cover(smile, fa * 1.1) * .78);
         }
         if (u.p2.y >= 0) {                                                      // loading spinner on the forehead
             float2 g = float2(l, uu - .52); float r = length(g), a = atan2(g.x, g.y) / 6.28318;

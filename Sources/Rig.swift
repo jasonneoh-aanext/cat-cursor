@@ -81,8 +81,8 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     add(H(-1.5, 0, 2), 18 * hs, H(3, 0, -3), 16 * hs, .head, k: 8, up: U)
     if s.animal == .fox || s.animal == .dog { add(H(8, 0, -6), 10 * hs, H(s.animal == .fox ? 23 : 19, 0, -7), (s.animal == .fox ? 3.2 : 7) * hs, .muzzle, k: 5, up: U) }
     if s.animal == .shiba {
-        add(H(8, 0, -5), 10.2 * hs, H(19.5, 0, -6.5), 5.2 * hs, .muzzle, k: 5, up: U)
-        for side in [Float(1), -1] { add(H(1, side * 11, -6.5), 7.5 * hs, H(5, side * 13.5, -7), 6.5 * hs, .muzzle, k: 6, up: U, side: side) }
+        add(H(8, 0, -5.0), 9.2 * hs, H(18.5, 0, -6.2), 4.8 * hs, .muzzle, k: 5, up: U)
+        for side in [Float(1), -1] { add(H(1.5, side * 12.5, -5.5), 8.2 * hs, H(5.5, side * 15.0, -6.5), 6.8 * hs, .muzzle, k: 6, up: U, side: side) }
     }
     if s.animal == .schnauzer {
         add(H(7.5, 0, -5.5), 10.5 * hs, H(19.5, 0, -6.5), 8.0 * hs, .muzzle, k: 5, up: U)
@@ -110,10 +110,10 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
             add(H(-2, side * 13, 12), 6, H(-3 - 6 * back, side * 20, 6), 7.5 * e, .ear, k: 3, up: F, t1: 0.5, side: side)
             add(H(-3 - 6 * back, side * 20, 6), 7.5 * e, H(-2 - 12 * back, side * 21, 6 - 15 * e), 6 * e, .ear, k: 2, up: F, t0: 0.5, side: side)
         case .shiba:
-            let tall = (19.5 - 5 * back) * e * (1 - pose.tuck * 0.45)
-            let mid = H(-1 - 3 * back, side * (12.5 + 2 * back), 9 + tall * 0.5), tip = H(-0.5 - 7 * back, side * (14 + 4 * back), 9 + tall)
-            add(H(-1, side * 9.5, 8), 9.8 * e, mid, 6.2 * e, .ear, k: 5, up: F, t0: 0, t1: 0.5, side: side)
-            add(mid, 6.2 * e, tip, 2.6 + pose.tuck * 2.5, .ear, k: 4, up: F, t0: 0.5, t1: 1, side: side)
+            let tall = (13.5 - 4 * back) * e * (1 - pose.tuck * 0.45)
+            let mid = H(1.0 - 3 * back, side * (13.5 + 1.5 * back), 10 + tall * 0.52), tip = H(3.0 - 6 * back, side * (16.5 + 3 * back), 10 + tall)
+            add(H(-0.5, side * 10.5, 9), 8.2 * e, mid, 5.4 * e, .ear, k: 4, up: F, t0: 0, t1: 0.5, side: side)
+            add(mid, 5.4 * e, tip, 2.5 + pose.tuck * 2.0, .ear, k: 3, up: F, t0: 0.5, t1: 1, side: side)
         case .schnauzer:
             add(H(-1, side * 11, 13), 6.0 * e, H(1 - 3 * back, side * 18, 16.5), 6.2 * e, .ear, k: 3, up: F, t1: 0.5, side: side)
             add(H(1 - 3 * back, side * 18, 16.5), 6.2 * e, H(4 - 7 * back, side * 20, 8.0), 4.5 * e, .ear, k: 2, up: F, t0: 0.5, side: side)
@@ -153,21 +153,22 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
         add(base, 5.2 * s.tail, tip, 5.6 * s.tail, .tail, k: 3, up: V3(-1, 0, 0), t0: 0, t1: 1)
         tailBones.append(flat(tip))
     } else if s.animal == .shiba {
-        var sp = pose.hip + V3(-hr * 0.95, 0, hr * 0.55)
-        var sel: Float = 1.18
-        var ssd: Float = pose.tailSide * 0.35 + 0.14
-        let n = 18, seg = 3.0 * s.tail * (1 - pose.tuck * 0.35)
+        var sp = pose.hip + V3(-hr * 0.92, 0, hr * 0.65)
+        var sel: Float = 1.28
+        var ssd: Float = pose.tailSide * 0.35 + 0.42
+        let n = 16, seg = 3.55 * s.tail * (1 - pose.tuck * 0.35)
         for i in 0..<n {
             let dir = V3(-cos(sel) * cos(ssd), cos(sel) * sin(ssd), sin(sel))
             let q = sp + dir * seg
             let t0 = Float(i) / Float(n), t1 = Float(i + 1) / Float(n)
             func srad(_ t: Float) -> Float {
-                return (5.0 - 1.5 * t) + (s.fluff - 1) * 2.4 * sin(.pi * min(1, 0.15 + t * 0.85))
+                return (4.3 - 1.3 * t) + (s.fluff - 1) * 1.9 * sin(.pi * min(1, 0.18 + t * 0.82))
             }
-            add(sp, srad(t0), q, srad(t1), .tail, k: i == 0 ? 5 : 1.5, up: V3(-1, 0, 0), t0: t0, t1: t1)
+            let outDir = V3(-sin(sel) * cos(ssd), sin(sel) * sin(ssd), -cos(sel))
+            add(sp, srad(t0), q, srad(t1), .tail, k: i == 0 ? 4 : 1.5, up: outDir, t0: t0, t1: t1)
             sp = q; tailBones.append(flat(q))
             let u = Float(i) / Float(n - 1)
-            sel += 0.255
+            sel += 0.225
             ssd += pose.tailWave * 0.06 * sin(time * 4.0 - u * 2.5)
         }
     } else {
