@@ -2,7 +2,7 @@ import AppKit
 import simd
 
 enum Animal: String, Codable, CaseIterable, Identifiable {
-    case cat, fox, bunny, bear, dog, picture
+    case cat, fox, bunny, bear, dog, picture, shiba, schnauzer
     var id: String { rawValue }
     var label: String { L("animal.\(rawValue)") }
     var word: String {
@@ -11,7 +11,7 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
         case .fox: return "YIP!"
         case .bunny: return "SQUEAK!"
         case .bear: return "ROAR!"
-        case .dog: return "WOOF!"
+        case .dog, .shiba, .schnauzer: return "WOOF!"
         case .picture: return "HEY!"
         }
     }
@@ -79,6 +79,8 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bouldor", name: "Bouldor", animal: .bear, pattern: .suit, fur: "A8704A", fur2: "1F8A63", eye: "FFFFFF", pupil: "160C07", pupilSize: 0.75, eyeSize: 0.9, inner: "D9B48C", nose: true, accent: "E0A03A", accessory: .cape, accessoryColor: "E8702A", chub: 1.24, word: "BOOM!", hero: .quake),
         Style(id: "duskclaw", name: "Duskclaw", animal: .cat, pattern: .hood, fur: "8D8797", fur2: "1E1B2B", eye: "7CF0B4", pupil: "10131A", pupilSize: 0.5, inner: "4A3F6B", accent: "7A4FE0", accessory: .cape, accessoryColor: "5038B0", word: "POOF!", hero: .shadow),
         Style(id: "novahound", name: "Novahound", animal: .dog, pattern: .suit, fur: "FFF4E2", fur2: "0F8B8D", eye: "FFFFFF", pupil: "1B110B", pupilSize: 0.78, outline: "CDB79C", inner: "A86A3D", nose: true, accent: "FFC933", accessory: .cape, accessoryColor: "F0569A", word: "TA-DA!", hero: .stars),
+        Style(id: "shiba", name: "Shiba", animal: .shiba, pattern: .tuxedo, fur: "D87A35", fur2: "FBF1DE", eye: "2B1B12", pupil: "1A0F0A", pupilSize: 0.9, eyeSize: 0.88, outline: "FAFAF7", inner: "E6A896", nose: true, accessory: .collar, accessoryColor: "2E4F8C", chub: 1.08, head: 1.04, ears: 0.92, tail: 0.85, fluff: 1.75, word: "WOOF!"),
+        Style(id: "schnauzer", name: "Schnauzer", animal: .schnauzer, pattern: .tuxedo, fur: "666B73", fur2: "F5F4F0", eye: "251E1C", pupil: "14100E", pupilSize: 0.92, eyeSize: 0.86, outline: "FAFAF7", inner: "4B4F57", nose: true, accessory: .collar, accessoryColor: "C94B5A", chub: 1.12, head: 1.06, ears: 0.95, tail: 0.88, fluff: 1.2, word: "WOOF!"),
     ]
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     var title: String { let b = Style.builtins.first { $0.id == id }; return b?.name == name ? L("style.\(id)") : name }
@@ -91,7 +93,7 @@ struct Style: Codable, Identifiable, Equatable {
         var s = Style()
         s.id = UUID().uuidString
         s.name = L("surprise.names").split { ",，、".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.randomElement() ?? "Biscuit"
-        s.animal = [.cat, .cat, .cat, .fox, .bunny, .bear, .dog].randomElement()!
+        s.animal = [.cat, .cat, .cat, .fox, .bunny, .bear, .dog, .shiba, .schnauzer].randomElement()!
         s.word = s.animal.word
         s.pattern = Pattern.allCases.filter { $0.rawValue < 6 }.randomElement()!
         let h = CGFloat.random(in: 0...1), dark = Bool.random()
@@ -107,7 +109,7 @@ struct Style: Codable, Identifiable, Equatable {
         s.accessoryColor = hex(h + 0.35, 0.75, 0.85)
         s.chub = .random(in: 0.88...1.22); s.head = .random(in: 0.9...1.15)
         s.ears = .random(in: 0.8...1.25); s.tail = .random(in: 0.7...1.2)
-        s.fluff = s.animal == .fox ? 2.4 : .random(in: 0.9...1.9)
+        s.fluff = s.animal == .fox ? 2.4 : (s.animal == .shiba ? 1.75 : .random(in: 0.9...1.9))
         return s
     }
 }

@@ -59,7 +59,7 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
     float2 hq = (p - u.headC.xy) / u.headC.w; float hh = 1 - dot(hq, hq);
     float3 hv = float3(hq, sqrt(max(hh, 0.0)));
     float f = dot(hv, vF), l = dot(hv, vL), uu = dot(hv, vU);
-    bool isHead = part == 2 || part == 12;
+    bool isHead = part == 2 || part == 12 || (u.p3.z == 7 && part == 11);
 
     float3 col = u.fur.rgb; float m = 0;
     if (part <= 9 || part == 12) {
@@ -78,10 +78,17 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             if (part == 0) m = smoothstep(.12, .2, -dorsal - .1);
             if (part == 1) m = smoothstep(.0, .1, -dorsal - .15);
             if (part == 7) m = 1;
-            if (part == 4 || part == 6) m = smoothstep(.72, .76, T);
-            if (part == 9) m = smoothstep(.74, .76, T);
-            if (part == 2 && hh > 0 && f > 0) m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * (u.p3.z == 1 ? 0.0 : 1.0));
-            if (part == 12) m = step(dorsal, .25);
+            if (part == 4 || part == 6) m = smoothstep(u.p3.z == 7 ? .25 : .72, u.p3.z == 7 ? .42 : .76, T);
+            if (part == 9) m = smoothstep(u.p3.z == 6 ? .65 : .74, u.p3.z == 6 ? .82 : .76, T);
+            if (part == 2 && hh > 0 && f > 0) {
+                m = max(smoothstep(.0, .06, .50 - length(float2(l * .95, uu + .52))), smoothstep(0.0, .03, .10 - abs(l) - max(0.0, uu) * .12) * step(uu, .7) * step(-.5, uu) * ((u.p3.z == 1 || u.p3.z == 6 || u.p3.z == 7) ? 0.0 : 1.0));
+                if (u.p3.z == 6) {
+                    float cheeks = smoothstep(.0, .09, .58 - length(float2((abs(l) - .34) * .85, uu + .46)));
+                    float maro = 1 - smoothstep(.07, .12, length(float2((abs(l) - .42) * 1.1, (uu - .40) * 1.35)));
+                    m = max(m, max(cheeks, maro));
+                }
+            }
+            if (part == 12) m = (u.p3.z == 6 || u.p3.z == 7) ? 1.0 : step(dorsal, .25);
         } else if (pat == 3) {
             if (part == 0) m = step(.42, sin(T * 6.5 + 1.2) * .7 + dorsal * .75);
             if (part == 2 && hh > 0) m = step(.0, l * 1.1 + uu * .55 - .28 + .06 * sin(uu * 9));
@@ -111,18 +118,21 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             if (part == 8 && pat == 7) m = 1;
         }
         col = mix(col, u.fur2.rgb, clamp(m, 0.0, 1.0));
+        if (u.p3.z == 7 && (part == 0 || part == 1 || part == 2) && pat < 6) {
+            col *= mix(1.0, 0.78, smoothstep(.20, .58, dorsal) * (1.0 - clamp(m, 0.0, 1.0))); // salt-and-pepper darker saddle
+        }
         if (pat >= 6) {                                                        // boots and belt in the cape's colour
             float ac = part == 7 ? 1.0 : (part == 4 || part == 6) ? smoothstep(.70, .74, T) : part == 0 ? 1 - smoothstep(.055, .075, abs(T - .30)) : 0.0;
             col = mix(col, u.acc.rgb, ac);
         }
         if (u.p3.z == 1 && part == 7 && pat < 6) col = u.inner.rgb;                       // fox socks
         if (u.p3.z == 3 && part == 12) col = u.fur2.rgb;                       // bear muzzle
-        if (part == 8 && u.p3.z != 4) {                                        // inside of the ear
+        if (part == 8 && u.p3.z != 4 && u.p3.z != 7) {                         // inside of the ear
             float d = w.info.w > 0 ? dEar : dEar2, low = u.p3.z == 3 ? 1.0 : smoothstep(.12, .5, T);
             col = mix(col, u.inner.rgb, cover(d + 2.9, aa * 2) * smoothstep(.15, .4, vF.z) * low);
         }
     } else if (part == 10) col = u.acc.rgb * mix(.86, 1.0, clamp(nrm.y + .7, 0.0, 1.0));
-    else if (part == 11) col = float3(.985, .98, .96) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
+    else if (part == 11) col = (u.p3.z == 7 ? u.fur2.rgb : float3(.985, .98, .96)) * mix(.9, 1.0, clamp(nrm.y + .8, 0.0, 1.0));
     if (part == 11 && u.p2.z < 5 && u.p3.w == 1) col = float3(.95, .75, .25) * mix(.8, 1.05, clamp(nrm.y + .7, 0.0, 1.0));
 
     // Gently darker towards the ground, which gives light coats some volume
@@ -174,8 +184,8 @@ static float4 shade(float2 at, constant U &u, constant Prim *pr) {
             col = mix(col, sc, cover(length(g - c) - .036, fa) * mix(.15, 1.0, on * on) * step(r, .3));
         }
     }
-    if ((u.p2.z > 0 || u.p3.z == 1 || u.p3.z == 4) && isHead && vF.z > -.25) { // nose, sits on the muzzle tip
-        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? 1.36 : (u.p3.z == 3 ? 1.12 : .97));
+    if ((u.p2.z > 0 || u.p3.z == 1 || u.p3.z == 4 || u.p3.z == 6 || u.p3.z == 7) && isHead && vF.z > -.25) { // nose, sits on the muzzle tip
+        float reach = u.p3.z == 1 ? 1.34 : (u.p3.z == 4 ? 1.36 : (u.p3.z == 7 ? 1.28 : (u.p3.z == 6 ? 1.22 : (u.p3.z == 3 ? 1.12 : .97))));
         float2 c = u.headC.xy + (vF.xy * reach - vU.xy * (reach > 1.05 ? .24 : .26)) * u.headC.w;
         float2 g = (p - c) / u.headC.w; float3 nc = reach > 1.05 ? float3(.1, .07, .07) : float3(.93, .50, .55);
         float w2 = (reach > 1.05 ? .15 : .085) * max(.55, abs(vF.z)), h2 = reach > 1.05 ? .11 : .06;
