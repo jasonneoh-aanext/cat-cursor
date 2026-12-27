@@ -219,6 +219,25 @@ final class Renderer {
     let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipe: MTLRenderPipelineState
+    private var primBuffers: [MTLBuffer?] = [nil, nil, nil]
+    private var primSlot = 0
+    private let primLock = NSLock()
+
+    private func primBuffer(_ prims: [Prim]) -> MTLBuffer? {
+        let len = MemoryLayout<Prim>.stride * prims.count
+        guard len > 0 else { return nil }
+        primLock.lock(); defer { primLock.unlock() }
+        let slot = primSlot; primSlot = (primSlot + 1) % primBuffers.count
+        if let buf = primBuffers[slot], buf.length >= len {
+            prims.withUnsafeBytes { if let base = $0.baseAddress { memcpy(buf.contents(), base, len) } }
+            return buf
+        }
+        let cap = max(len, 8192)
+        guard let buf = device.makeBuffer(length: cap, options: .storageModeShared) else { return nil }
+        prims.withUnsafeBytes { if let base = $0.baseAddress { memcpy(buf.contents(), base, len) } }
+        primBuffers[slot] = buf
+        return buf
+    }
 
     private init() {
         guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { fatalError("Metal is not available on this Mac") }
@@ -248,8 +267,7 @@ final class Renderer {
         }
         e.setRenderPipelineState(pipe)
         e.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
-        let buf = device.makeBuffer(bytes: prims, length: MemoryLayout<Prim>.stride * prims.count, options: .storageModeShared)
-        e.setFragmentBuffer(buf, offset: 0, index: 1)
+        if let buf = primBuffer(prims) { e.setFragmentBuffer(buf, offset: 0, index: 1) }
         e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         e.endEncoding()
         return cb

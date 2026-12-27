@@ -76,9 +76,10 @@ struct Flow: Layout {
 
 enum Thumbs {
     private static var cache: [String: NSImage] = [:]
+    static func clear() { cache.removeAll() }
     static func image(_ s: Style, _ side: CGFloat = 72) -> NSImage {
         var k = s; k.id = ""; k.name = ""; let key = "\(side) \(k)"; if let i = cache[key] { return i }
-        if cache.count > 220 { cache.removeAll() }
+        if cache.count > 40 { cache.removeAll() }
         let i = draw(s, side); cache[key] = i; return i
     }
     private static func draw(_ s: Style, _ side: CGFloat) -> NSImage {

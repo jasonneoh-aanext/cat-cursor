@@ -198,6 +198,25 @@ fragment float4 fs(V in [[stage_in]]) {
 final class SparkRenderer {
     static let shared = SparkRenderer()
     private let queue: MTLCommandQueue, pipe: MTLRenderPipelineState
+    private var sparkBuffers: [MTLBuffer?] = [nil, nil, nil]
+    private var sparkSlot = 0
+    private let sparkLock = NSLock()
+
+    private func sparkBuffer(_ sparks: [Spark]) -> MTLBuffer? {
+        let len = MemoryLayout<Spark>.stride * sparks.count
+        guard len > 0 else { return nil }
+        sparkLock.lock(); defer { sparkLock.unlock() }
+        let slot = sparkSlot; sparkSlot = (sparkSlot + 1) % sparkBuffers.count
+        if let buf = sparkBuffers[slot], buf.length >= len {
+            sparks.withUnsafeBytes { if let base = $0.baseAddress { memcpy(buf.contents(), base, len) } }
+            return buf
+        }
+        let cap = max(len, 16 * 1024)
+        guard let buf = Renderer.shared.device.makeBuffer(length: cap, options: .storageModeShared) else { return nil }
+        sparks.withUnsafeBytes { if let base = $0.baseAddress { memcpy(buf.contents(), base, len) } }
+        sparkBuffers[slot] = buf
+        return buf
+    }
     private init() {
         let d = Renderer.shared.device
         do {
@@ -212,7 +231,7 @@ final class SparkRenderer {
     func encode(_ s: [Spark], _ view: CGRect, to tex: MTLTexture) -> MTLCommandBuffer? {
         let rp = MTLRenderPassDescriptor(); rp.colorAttachments[0].texture = tex; rp.colorAttachments[0].loadAction = .clear; rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); rp.colorAttachments[0].storeAction = .store
         guard let cb = queue.makeCommandBuffer(), let e = cb.makeRenderCommandEncoder(descriptor: rp) else { return nil }
-        if !s.isEmpty, let b = Renderer.shared.device.makeBuffer(bytes: s, length: MemoryLayout<Spark>.stride * s.count, options: .storageModeShared) {
+        if !s.isEmpty, let b = sparkBuffer(s) {
             var v = SIMD4<Float>(Float(view.minX), Float(view.minY), Float(view.width), Float(view.height))
             e.setRenderPipelineState(pipe); e.setVertexBuffer(b, offset: 0, index: 0); e.setVertexBytes(&v, length: 16, index: 1)
             e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: s.count)
@@ -234,7 +253,7 @@ final class SparkView: NSView {
     let metal = CAMetalLayer()
     override init(frame: NSRect) {
         super.init(frame: frame); wantsLayer = true
-        metal.device = Renderer.shared.device; metal.pixelFormat = .bgra8Unorm; metal.isOpaque = false; metal.framebufferOnly = true; metal.allowsNextDrawableTimeout = true; metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        metal.device = Renderer.shared.device; metal.pixelFormat = .bgra8Unorm; metal.isOpaque = false; metal.framebufferOnly = true; metal.maximumDrawableCount = 2; metal.allowsNextDrawableTimeout = true; metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metal.actions = ["bounds": NSNull(), "position": NSNull(), "contents": NSNull()]; layer!.addSublayer(metal)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -244,23 +263,41 @@ final class SparkView: NSView {
         if metal.frame != bounds || metal.drawableSize != z { CATransaction.begin(); CATransaction.setDisableActions(true); metal.frame = bounds; metal.contentsScale = k; metal.drawableSize = z; CATransaction.commit() }
         SparkRenderer.shared.draw(s, view, in: metal)
     }
+    func releaseDrawables() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        metal.drawableSize = .zero
+        CATransaction.commit()
+    }
 }
 
-/// The see-through window behind the hero that shows the trail. It covers one screen, and is only there while something is visible.
+/// The see-through window behind the hero that shows the trail. It covers one screen, and is only allocated while something is visible.
 final class PowerLayer {
     let powers = Powers()
-    private let win = overlayWindow(CGSize(width: 100, height: 100), level: 2000), view = SparkView(frame: .zero)
+    private var win: NSWindow?, view: SparkView?
     private(set) var showing = false
-    init() { win.contentView = view }
-    var windowNumber: Int { win.windowNumber }
+    var windowNumber: Int { win?.windowNumber ?? 0 }
+    private func ensureWindow() -> (NSWindow, SparkView) {
+        if let w = win, let v = view { return (w, v) }
+        let w = overlayWindow(CGSize(width: 1, height: 1), level: 2000), v = SparkView(frame: .zero)
+        w.contentView = v; win = w; view = v
+        return (w, v)
+    }
     func step(_ dt: Double, _ s: Style, _ f: Follower, k: CGFloat, alpha: CGFloat) {
         let a = f.anim, h = CGFloat(a.heading), paw = CGPoint(x: f.pos.x + cos(h) * 33 * k, y: f.pos.y + sin(h) * 33 * 0.42 * k)
         powers.step(dt, s.animal == .picture ? .none : s.power, style: s, feet: f.pos, k: k, act: a.act, cue: f.cue, paw: paw, quiet: alpha < 0.5)
-        if powers.empty { if showing { showing = false; win.orderOut(nil) }; return }
+        if powers.empty { if showing { hide() }; return }
         guard let scr = NSScreen.screens.first(where: { $0.frame.contains(f.pos) }) ?? (showing ? nil : NSScreen.main) else { return }
-        if win.frame != scr.frame { win.setFrame(scr.frame, display: false) }
-        win.alphaValue = alpha; view.show(powers.sparks(s, k: k), scr.frame)
-        if !showing { showing = true; win.orderFrontRegardless() }
+        let (w, v) = ensureWindow()
+        if w.frame != scr.frame { w.setFrame(scr.frame, display: false) }
+        w.alphaValue = alpha; v.show(powers.sparks(s, k: k), scr.frame)
+        if !showing { showing = true; w.orderFrontRegardless() }
     }
-    func hide() { powers.clear(); showing = false; win.orderOut(nil) }
+    func hide() {
+        powers.clear()
+        showing = false
+        guard let w = win else { return }
+        w.orderOut(nil)
+        view?.releaseDrawables()
+        w.setFrame(CGRect(origin: .zero, size: CGSize(width: 1, height: 1)), display: false)
+    }
 }

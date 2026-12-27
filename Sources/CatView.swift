@@ -15,7 +15,7 @@ final class CatView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         metal.device = Renderer.shared.device; metal.pixelFormat = .bgra8Unorm; metal.isOpaque = false; metal.framebufferOnly = true
-        metal.maximumDrawableCount = 3; metal.allowsNextDrawableTimeout = true
+        metal.maximumDrawableCount = 2; metal.allowsNextDrawableTimeout = true
         metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         stickerShadow.fillColor = NSColor(white: 0, alpha: 0.13).cgColor
         for l in [metal, stickerShadow, sticker, fx] as [CALayer] { l.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "transform": NSNull(), "hidden": NSNull(), "path": NSNull()]; layer!.addSublayer(l) }

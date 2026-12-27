@@ -43,14 +43,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationWillTerminate(_ n: Notification) { model.save(); overlay?.stop() }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { openStudio(); return true }
 
-    /// The menu bar and Dock icons follow the chosen style.
+    /// The menu bar and Dock icons follow the chosen style (skip the 512 px Dock icon in background accessory mode).
     private func refreshIcons() {
         iconWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let s = self.model.current
             if let i = Still.head(s, px: 66) { let g = NSImage(cgImage: i, size: NSSize(width: 22, height: 22)); g.accessibilityDescription = "Cat Cursor"; self.item.button?.image = g }
-            if let i = Still.appIcon(s, px: 512) { NSApp.applicationIconImage = NSImage(cgImage: i, size: NSSize(width: 256, height: 256)) }
+            if self.window != nil, let i = Still.appIcon(s, px: 512) { NSApp.applicationIconImage = NSImage(cgImage: i, size: NSSize(width: 256, height: 256)) }
         }
         iconWork = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: w)
     }
@@ -72,9 +72,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             w.title = "Cat Cursor"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; w.delegate = self
             w.backgroundColor = NSColor(hex: model.look.pageHex); w.contentView = NSHostingView(rootView: Studio(model: model)); w.center(); window = w
         }
-        NSApp.setActivationPolicy(.regular); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        NSApp.setActivationPolicy(.regular); refreshIcons(); window?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
     }
-    func windowWillClose(_ n: Notification) { model.save(); window?.contentView = nil; window = nil; NSApp.setActivationPolicy(.accessory) }
+    func windowWillClose(_ n: Notification) { model.save(); window?.contentView = nil; window = nil; Thumbs.clear(); Sticker.clear(); NSApp.setActivationPolicy(.accessory) }
 
     private func buildMainMenu() {     // gives text fields copy/paste and the usual shortcuts
         let main = NSMenu(), a = NSMenuItem(), e = NSMenuItem(), w = NSMenuItem(); main.items = [a, e, w]

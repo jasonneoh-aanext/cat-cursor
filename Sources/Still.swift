@@ -120,6 +120,7 @@ enum Still {
 /// "Picture" characters: an emoji or the user's own image with a sticker edge.
 enum Sticker {
     private static var cache: [String: CGImage] = [:]
+    static func clear() { cache.removeAll() }
     static func image(_ s: Style) -> CGImage? {
         let key = "\(s.emoji)|\(s.imageFile ?? "")|\(s.outline)|\(s.outlineWidth)"
         if let i = cache[key] { return i }
@@ -140,7 +141,7 @@ enum Sticker {
         let out = c()
         if let m = mask.makeImage() { for i in 0..<32 { let g = CGFloat(i) / 32 * 2 * .pi, r = 10 * CGFloat(s.outlineWidth); out.draw(m, in: CGRect(x: cos(g) * r, y: sin(g) * r, width: CGFloat(N), height: CGFloat(N))) } }
         out.draw(art, in: CGRect(x: 0, y: 0, width: N, height: N))
-        let r = out.makeImage(); if cache.count > 30 { cache.removeAll() }; cache[key] = r; return r
+        let r = out.makeImage(); if cache.count > 10 { cache.removeAll() }; cache[key] = r; return r
     }
 }
 
