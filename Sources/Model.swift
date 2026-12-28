@@ -10,6 +10,8 @@ final class Model: ObservableObject {
     @Published var selected: String { didSet { d.set(selected, forKey: "selected"); changed() } }
     @Published var enabled: Bool { didSet { d.set(enabled, forKey: "enabled"); onToggle?(enabled) } }
     @Published var size: Double { didSet { d.set(size, forKey: "size") } }
+    @Published var offsetX: Double { didSet { d.set(offsetX, forKey: "offsetX") } }
+    @Published var offsetY: Double { didSet { d.set(offsetY, forKey: "offsetY") } }
     @Published var opacity: Double { didSet { d.set(opacity, forKey: "opacity") } }
     @Published var hidePointer: Bool { didSet { d.set(hidePointer, forKey: "hidePointer") } }
     @Published var showDot: Bool { didSet { d.set(showDot, forKey: "showDot") } }
@@ -25,9 +27,9 @@ final class Model: ObservableObject {
     private var saving: DispatchWorkItem?
 
     init() {
-        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
+        d.register(defaults: ["selected": "midnight", "enabled": true, "size": 72, "offsetX": 0, "offsetY": 0, "opacity": 1, "hidePointer": true, "showDot": true, "hideTyping": true, "naps": true, "sounds": true, "soundVolume": 0.5])
         selected = d.string(forKey: "selected") ?? "midnight"; enabled = d.bool(forKey: "enabled")
-        size = d.double(forKey: "size"); opacity = d.double(forKey: "opacity")
+        size = d.double(forKey: "size"); offsetX = d.double(forKey: "offsetX"); offsetY = d.double(forKey: "offsetY"); opacity = d.double(forKey: "opacity")
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
         look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn

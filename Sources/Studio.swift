@@ -276,6 +276,15 @@ struct CursorSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             slider("cursor.size", .size, $model.size, 36...150); slider("cursor.opacity", .opacity, $model.opacity, 0.3...1)
+            PlaySlider(label: "\(L("cursor.offsetX")) (\(Int(model.offsetX.rounded())) pt)", part: .size, look: model.look, style: model.current, range: -120...120, value: $model.offsetX)
+            PlaySlider(label: "\(L("cursor.offsetY")) (\(Int(model.offsetY.rounded())) pt)", part: .size, look: model.look, style: model.current, range: -120...120, value: $model.offsetY)
+            HStack {
+                Text(L("cursor.offsetNote")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if model.offsetX != 0 || model.offsetY != 0 {
+                    Button(L("cursor.offsetReset")) { model.offsetX = 0; model.offsetY = 0 }.buttonStyle(Pill(look: model.look, on: false))
+                }
+            }
             Divider()
             Tiles(label: L("toy.title"), look: model.look, tint: model.look.accent, items: Plaything.allCases.map { k in .init(id: k.rawValue, label: k.label, picture: Plaything.picture(k, 46), on: k == model.toy, pick: { model.toy = k }) }, across: 3)
             Text(L("toy.note")).font(.system(size: 11.5)).foregroundStyle(.black.opacity(0.65)).fixedSize(horizontal: false, vertical: true)

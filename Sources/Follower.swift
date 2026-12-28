@@ -15,6 +15,8 @@ final class Follower {
     let anim = Animator()
     var pos = CGPoint(x: 400, y: 400)
     var size: CGFloat = 1                 // points per rig unit
+    var offsetX: CGFloat = 0              // extra screen-point spacing from pointer (+ right, - left)
+    var offsetY: CGFloat = 0              // extra screen-point spacing from pointer (+ up, - down)
     var allowSleep = true
     var toy = Plaything.none              // what it plays with when nothing happens
     private(set) var shrink: CGFloat = 1
@@ -82,7 +84,7 @@ final class Follower {
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
         } else { anim.turnRate = 0 }
-        let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x, y: m.p.y - q.y)
+        let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x + offsetX, y: m.p.y - q.y + offsetY)
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         gap = dist
         var speed: CGFloat = 0

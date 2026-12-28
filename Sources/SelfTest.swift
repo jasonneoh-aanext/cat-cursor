@@ -16,6 +16,9 @@ enum SelfTest {
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
         let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
         check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)
+        let fo = fresh(); fo.offsetX = 50; fo.offsetY = -30; _ = run(2, fo) { _, _ in at(500, 500) }
+        let pawo = projectGround(cos(fo.anim.heading) * 33, sin(fo.anim.heading) * 33)
+        check("x/y spacing offsets from pointer", hypot(fo.pos.x + CGFloat(pawo.x) * 0.72 - 550, fo.pos.y + CGFloat(pawo.y) * 0.72 - 471) < 2)
         for (n, x, y) in [("right", 900.0, 500.0), ("left", 100, 500), ("up", 500, 900), ("down", 500, 100)] {
             f = fresh(); let s = run(0.6, f) { _, _ in at(x, y) }
             check("runs \(n)", s.contains(.run)); check("catches up \(n)", hypot(f.pos.x - x, f.pos.y - y) < 45, "gap \(Int(f.gap))")
@@ -82,6 +85,8 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
+            let ox = q.offsetX, oy = q.offsetY; q.offsetX = 42; q.offsetY = -28
+            check("x/y spacing is remembered", { let r = Model(); return r.offsetX == 42 && r.offsetY == -28 }()); (q.offsetX, q.offsetY) = (ox, oy)
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
             a.save(); let b = Model(); check("custom style survives a restart", b.custom == a.custom && b.current == a.current)
