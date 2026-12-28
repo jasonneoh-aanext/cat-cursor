@@ -300,7 +300,13 @@ struct CursorSettings: View {
             if let e = model.loginError { Text(e).font(.system(size: 11)).foregroundStyle(.red) }
             Divider()
             Text(L("cursor.reactsTitle")).font(.system(size: 12.5, weight: .bold))
-            Text(["click", "drag", "scroll", "volume", "gentle", "hard", "opening", "alone"].map { L("reacts.\($0)") }.joined(separator: "\n")).font(.system(size: 12)).lineSpacing(4).foregroundStyle(.black.opacity(0.65))
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Reaction.allCases) { r in
+                    Toggle(isOn: Binding(get: { model.reacts(r) }, set: { model.setReaction(r, $0) })) {
+                        Text(r.label).font(.system(size: 12)).foregroundStyle(.black.opacity(0.8))
+                    }.toggleStyle(.checkbox).tint(model.look.accent)
+                }
+            }
             Text(L("cursor.shortcut", ["keys": "Control-Option-Command-C"])).font(.system(size: 12)).foregroundStyle(.black.opacity(0.65))
         }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(.black).frame(maxWidth: .infinity, alignment: .leading)
     }

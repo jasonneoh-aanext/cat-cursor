@@ -60,6 +60,23 @@ enum SelfTest {
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))
         f = fresh(); f.allowSleep = false; check("no nap when off", !run(60, f) { _, _ in at(500, 500) }.contains(.sleep))
+        f = fresh(); f.enabledReactions.remove(.click)
+        check("click reaction disabled", !run(0.1, f) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m }.contains(.leftPaw))
+        f = fresh(); f.enabledReactions.remove(.drag)
+        check("drag reaction disabled", !run(0.5, f) { t, i in var m = at(500 + 100 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m }.contains(.drag))
+        f = fresh(); f.enabledReactions.remove(.scroll)
+        check("scroll reaction disabled", !run(0.4, f) { _, _ in var m = at(500, 500); m.scroll = 4; return m }.contains(.roll))
+        f = fresh(); f.enabledReactions.remove(.volume)
+        check("volume reaction disabled", !run(0.1, f) { _, i in var m = at(500, 500); m.volume = i == 1 ? 0.5 : nil; return m }.contains(.meow))
+        f = fresh(); f.enabledReactions.remove(.gentle)
+        check("gentle shake disabled", !run(1.6, f) { t, _ in at(500 + 35 * CGFloat(sin(t * 2 * .pi * 3)), 500) }.contains(.purr))
+        f = fresh(); f.enabledReactions.remove(.hard)
+        check("hard shake disabled", !run(1.6, f) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) }.contains(.fall))
+        f = fresh(); f.enabledReactions.remove(.opening)
+        check("opening reaction disabled", !run(0.2, f) { _, _ in var m = at(500, 500); m.busy = true; return m }.contains(.loading))
+        f = fresh(); f.toy = .yarn; f.enabledReactions.remove(.alone)
+        let idleSet = run(60, f) { _, _ in at(500, 500) }
+        check("alone reaction disabled", !idleSet.contains(.sit) && !idleSet.contains(.play) && !idleSet.contains(.sleep) && f.anim.act == .idle)
         func left(_ toy: Plaything) -> Follower { let f = fresh(); f.toy = toy; return f }
         f = left(.yarn); check("does not play too soon", !run(8, f) { _, _ in at(500, 500) }.contains(.play)); s = run(40, f) { _, _ in at(500, 500) }
         check("plays when left alone, with breaks", s.contains(.play) && s.contains(.sit) && !s.contains(.sleep)); _ = run(40, f) { _, _ in at(500, 500) }; check("sleeps after playing", f.anim.act == .sleep)
@@ -87,6 +104,8 @@ enum SelfTest {
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
             let ox = q.offsetX, oy = q.offsetY; q.offsetX = 42; q.offsetY = -28
             check("x/y spacing is remembered", { let r = Model(); return r.offsetX == 42 && r.offsetY == -28 }()); (q.offsetX, q.offsetY) = (ox, oy)
+            let dr = q.disabledReactions; q.setReaction(.scroll, false); q.setReaction(.hard, false)
+            check("reaction toggles are remembered", { let r = Model(); return !r.reacts(.scroll) && !r.reacts(.hard) && r.reacts(.click) }()); q.disabledReactions = dr
             let a = Model(); a.selected = "marmalade"; a.edit { $0.fur = "3366FF" }; a.edit { $0.name = "Blue" }
             check("editing a built-in makes one copy", a.custom.count == 1 && a.current.name == "Blue" && Style.builtins[1].fur == "F08C2E")
             a.save(); let b = Model(); check("custom style survives a restart", b.custom == a.custom && b.current == a.current)

@@ -10,6 +10,13 @@ struct MouseSample {
     var busy = false, small = false, typed = false
 }
 
+/// Individual cursor/desktop reactions that can be toggled on or off in Cursor settings.
+enum Reaction: String, CaseIterable, Identifiable {
+    case click, drag, scroll, volume, gentle, hard, opening, alone
+    var id: String { rawValue }
+    var label: String { L("reacts.\(rawValue)") }
+}
+
 /// Decides what the cat does and where it stands. Position is the cat's feet, in screen points.
 final class Follower {
     let anim = Animator()
@@ -18,6 +25,7 @@ final class Follower {
     var offsetX: CGFloat = 0              // extra screen-point spacing from pointer (+ right, - left)
     var offsetY: CGFloat = 0              // extra screen-point spacing from pointer (+ up, - down)
     var allowSleep = true
+    var enabledReactions: Set<Reaction> = Set(Reaction.allCases)
     var toy = Plaything.none              // what it plays with when nothing happens
     private(set) var shrink: CGFloat = 1
     private(set) var idle: Double = 0
@@ -57,7 +65,10 @@ final class Follower {
         var shake: Act?
         if reversals.count >= 5, cooldown <= 0, !m.left {
             let v = reversals.map(\.speed).reduce(0, +) / Double(reversals.count)
-            shake = v > 1100 ? .fall : .purr
+            let picked: Act = v > 1100 ? .fall : .purr
+            if (picked == .fall && enabledReactions.contains(.hard)) || (picked == .purr && enabledReactions.contains(.gentle)) {
+                shake = picked
+            }
             reversals.removeAll(); cooldown = 3
         }
 
@@ -100,39 +111,42 @@ final class Follower {
         anim.push = max(-1, min(1, Float(push / dt) / 2200))
 
         // Pick the move, most urgent first.
-        anim.held = m.left || m.right || m.other
+        let canClick = enabledReactions.contains(.click)
+        let canDrag = enabledReactions.contains(.drag)
+        let canAlone = enabledReactions.contains(.alone)
+        anim.held = (canClick || canDrag) && (m.left || m.right || m.other)
         if m.leftClicks > 0 { downAt = m.p }
         if !m.left { downAt = nil; dragging = false } else if let d = downAt, hypot(m.p.x - d.x, m.p.y - d.y) > 6 { dragging = true }
-        scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt
+        scrollIdle = (m.scroll != 0 && enabledReactions.contains(.scroll)) ? 0 : scrollIdle + dt
         let moving = unit > 26 || err > 9 * k
         if let s = shake {
             if s == .fall { anim.heading = cos(anim.heading) <= 0 ? -2.75 : -0.4; wanted = anim.heading }
             anim.play(s, restart: true); cue = s
         }
-        else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
-        else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
-        else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
-        else if dragging { anim.play(.drag) }
-        else if let v = m.volume {
+        else if canClick, m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
+        else if canClick, m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
+        else if canClick, m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
+        else if canDrag, dragging { anim.play(.drag) }
+        else if enabledReactions.contains(.volume), let v = m.volume {
             anim.loudness = v
             let again = act == .meow
             anim.play(.meow, restart: true); cue = .meow
             if again { anim.step(0.13) }          // already talking: skip the pop-in
         }
         else if act.duration != nil, !anim.finished, !(moving && (act == .stretch || act == .wake) && dist > 70 * k) { }
-        else if scrollIdle < 0.32, abs(m.scroll) > 0 || act == .roll { if act != .roll { cue = .roll }; anim.play(.roll) }
+        else if enabledReactions.contains(.scroll), scrollIdle < 0.32, abs(m.scroll) > 0 || act == .roll { if act != .roll { cue = .roll }; anim.play(.roll) }
         else if moving {
             if act == .sleep, anim.t > 3, dist < 90 * k { anim.play(.wake) }
             else { anim.play(unit > (act == .run ? 190 : 260) ? .run : .walk) }
         }
-        else if m.busy { anim.play(.loading) }
-        else if act == .sleep, idle < 0.1 { anim.play(.wake) }
-        else if idle > (toy == .none ? 40 : 80), allowSleep { anim.play(.sleep) }
-        else if toy != .none, calm > playFrom {
+        else if enabledReactions.contains(.opening), m.busy { anim.play(.loading) }
+        else if act == .sleep, idle < 0.1 || !canAlone { anim.play(.wake) }
+        else if canAlone, idle > (toy == .none ? 40 : 80), allowSleep { anim.play(.sleep) }
+        else if canAlone, toy != .none, calm > playFrom {
             anim.toys = toy
             if calm < playFrom + playFor { anim.play(.play) } else { playFrom = calm + .random(in: 8...14); playFor = .random(in: 14...20); anim.play(.sit) }
         }
-        else if idle > 6 { if idle > nextStretch { nextStretch = idle + .random(in: 14...24); anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
+        else if canAlone, idle > 6 { if idle > nextStretch { nextStretch = idle + .random(in: 14...24); anim.play(.stretch, restart: true) } else { anim.play(.sit) } }
         else { anim.play(.idle) }
 
         anim.gait = anim.act == .run ? Float(min(3.4, max(2, unit / 120))) : Float(min(2.6, max(1.1, unit / 55)))

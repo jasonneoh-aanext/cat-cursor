@@ -22,6 +22,13 @@ final class Model: ObservableObject {
     @Published var language: String { didSet { d.set(language, forKey: "language"); Lang.use(language); onLanguage?() } }     // "" follows the computer
     @Published var look: Look { didSet { d.set(look.rawValue, forKey: "look"); Look.now = look; onLook?() } }
     @Published var toy: Plaything { didSet { d.set(toy.rawValue, forKey: "toy") } }      // what it plays with when left alone
+    @Published var disabledReactions: Set<String> {
+        didSet {
+            d.set(Array(disabledReactions).sorted(), forKey: "disabledReactions")
+            enabledReactions = Set(Reaction.allCases.filter { !disabledReactions.contains($0.rawValue) })
+        }
+    }
+    private(set) var enabledReactions: Set<Reaction> = Set(Reaction.allCases)
     @Published var loginError: String?
     var onToggle: ((Bool) -> Void)?, onStyle: (() -> Void)?, onLanguage: (() -> Void)?, onLook: (() -> Void)?
     private var saving: DispatchWorkItem?
@@ -33,11 +40,18 @@ final class Model: ObservableObject {
         hidePointer = d.bool(forKey: "hidePointer"); showDot = d.bool(forKey: "showDot"); hideTyping = d.bool(forKey: "hideTyping"); naps = d.bool(forKey: "naps")
         sounds = d.bool(forKey: "sounds"); soundVolume = d.double(forKey: "soundVolume")
         look = Look(rawValue: d.string(forKey: "look") ?? "") ?? .yarn; toy = Plaything(rawValue: d.string(forKey: "toy") ?? "") ?? .yarn
+        let off = Set(d.stringArray(forKey: "disabledReactions") ?? [])
+        disabledReactions = off
+        enabledReactions = Set(Reaction.allCases.filter { !off.contains($0.rawValue) })
         language = d.string(forKey: "language") ?? ""; Lang.use(language); Look.now = look
         if let x = try? Data(contentsOf: file) {
             if let l = try? JSONDecoder().decode([Style].self, from: x) { custom = l }
             else { try? FileManager.default.copyItem(at: file, to: Store.folder.appendingPathComponent("styles-unreadable-\(Int(Date().timeIntervalSince1970)).json")) }
         }
+    }
+    func reacts(_ r: Reaction) -> Bool { !disabledReactions.contains(r.rawValue) }
+    func setReaction(_ r: Reaction, _ on: Bool) {
+        if on { disabledReactions.remove(r.rawValue) } else { disabledReactions.insert(r.rawValue) }
     }
     var all: [Style] { Style.builtins + custom }
     var current: Style { custom.first { $0.id == selected } ?? Style.builtins.first { $0.id == selected } ?? Style.builtins[0] }
