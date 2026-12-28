@@ -309,6 +309,19 @@ struct CatMenu: View {
                             .padding(.horizontal, 12).frame(height: 48).background(RoundedRectangle(cornerRadius: 15).fill(look.accent)).foregroundStyle(look.ink).contentShape(Rectangle())
                     }.buttonStyle(.plain).disabled(!model.enabled).opacity(model.enabled ? 1 : 0.45)
                     PlaySlider(label: L("cursor.size"), part: .size, look: look, style: s, range: 36...150, value: $model.size)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("\(L("cursor.offsetX")) / \(L("cursor.offsetY"))").font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 4)
+                            if model.offsetX != 0 || model.offsetY != 0 {
+                                Button(L("cursor.offsetReset")) { model.offsetX = 0; model.offsetY = 0 }.font(.system(size: 11, weight: .semibold)).foregroundStyle(look.ink).buttonStyle(.plain)
+                            }
+                        }
+                        HStack(spacing: 10) {
+                            offsetControl("X", $model.offsetX, look: look)
+                            offsetControl("Y", $model.offsetY, look: look)
+                        }
+                    }
                     Toggle(isOn: Binding(get: { model.sounds }, set: { model.sounds = $0; model.sound(.meow) })) { Text(L("menu.sounds")).font(.system(size: 12.5, weight: .semibold)) }.toggleStyle(PlayToggle(look: look, style: s))
                     HStack(spacing: 8) {
                         foot(L("menu.customize"), "paintbrush.fill", customize).keyboardShortcut(",", modifiers: .command)
@@ -319,6 +332,16 @@ struct CatMenu: View {
         }.frame(width: 300).foregroundStyle(.black).background(Color.hex(fur)).clipShape(Ears())
         .background(Ears().fill(Color.hex(fur)).shadow(color: .black.opacity(0.35), radius: 9, y: 4)).overlay(Ears().stroke(.black.opacity(0.12), lineWidth: 1))
         .padding(Self.edge).preferredColorScheme(.light)
+    }
+    private func offsetControl(_ axis: String, _ value: Binding<Double>, look: Look) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(axis).font(.system(size: 11, weight: .semibold)).foregroundStyle(.black.opacity(0.6))
+                Spacer(minLength: 2)
+                Text("\(Int(value.wrappedValue.rounded())) pt").font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.black.opacity(0.75))
+            }
+            Slider(value: value, in: -120...120).controlSize(.small).tint(look.accent)
+        }.accessibilityLabel(axis == "X" ? L("cursor.offsetX") : L("cursor.offsetY"))
     }
     private func foot(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 11)); Text(t).font(.system(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.leading) }.padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 36).background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.07))).contentShape(Rectangle()) }.buttonStyle(.plain)
