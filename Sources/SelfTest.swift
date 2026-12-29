@@ -19,6 +19,14 @@ enum SelfTest {
         let fo = fresh(); fo.offsetX = 50; fo.offsetY = -30; _ = run(2, fo) { _, _ in at(500, 500) }
         let pawo = projectGround(cos(fo.anim.heading) * 33, sin(fo.anim.heading) * 33)
         check("x/y spacing offsets from pointer", hypot(fo.pos.x + CGFloat(pawo.x) * 0.72 - 550, fo.pos.y + CGFloat(pawo.y) * 0.72 - 471) < 2)
+        let edge = fresh()
+        edge.offsetY = 120
+        var top = at(500, 999)
+        top.screenTop = 1000
+        _ = run(1.5, edge) { _, _ in top }
+        check("positive spacing keeps the pet below the top edge", edge.pos.y < 1000)
+        _ = run(1.5, edge) { _, _ in at(500, 500) }
+        check("pet follows the pointer back from the menu bar", abs(edge.pos.y - 620) < 25)
         for (n, x, y) in [("right", 900.0, 500.0), ("left", 100, 500), ("up", 500, 900), ("down", 500, 100)] {
             f = fresh(); let s = run(0.6, f) { _, _ in at(x, y) }
             check("runs \(n)", s.contains(.run)); check("catches up \(n)", hypot(f.pos.x - x, f.pos.y - y) < 45, "gap \(Int(f.gap))")

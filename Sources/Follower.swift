@@ -3,6 +3,7 @@ import AppKit
 /// One frame of mouse state. The live app reads it from the system; the self-test feeds a script.
 struct MouseSample {
     var p = CGPoint.zero
+    var screenTop: CGFloat?
     var left = false, right = false, other = false        // currently held
     var leftClicks = 0, rightClicks = 0, otherClicks = 0  // new presses since last frame
     var scroll: CGFloat = 0
@@ -95,7 +96,10 @@ final class Follower {
             anim.heading = wrapAngle(anim.heading + now)
             anim.turnRate += (now / Float(dt) - anim.turnRate) * Float(1 - exp(-20 * dt))
         } else { anim.turnRate = 0 }
-        let q = paw(anim.heading), goal = CGPoint(x: m.p.x - q.x + offsetX, y: m.p.y - q.y + offsetY)
+        let q = paw(anim.heading)
+        var goal = CGPoint(x: m.p.x - q.x + offsetX, y: m.p.y - q.y + offsetY)
+        // Leave room above the feet for the character when the pointer reaches the menu bar.
+        if let top = m.screenTop { goal.y = min(goal.y, top - 80 * k) }
         let ex = goal.x - pos.x, ey = goal.y - pos.y, err = hypot(ex, ey)
         gap = dist
         var speed: CGFloat = 0

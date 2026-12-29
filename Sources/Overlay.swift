@@ -89,18 +89,26 @@ final class Overlay: NSObject {
         let nc = NSWorkspace.shared.notificationCenter
         observers = [nc.addObserver(forName: NSWorkspace.willLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = CACurrentMediaTime() + 12 },
                      nc.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.busyUntil = min(self?.busyUntil ?? 0, CACurrentMediaTime() + 0.8) }]
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.makeLink() })
         makeLink()
     }
     func stop() {
         guard running else { return }
         running = false; link?.invalidate(); link = nil
         monitors.forEach(NSEvent.removeMonitor); monitors = []
-        observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver); observers = []
+        observers.forEach {
+            NSWorkspace.shared.notificationCenter.removeObserver($0)
+            NotificationCenter.default.removeObserver($0)
+        }
+        observers = []
         win.orderOut(nil); dotWin.orderOut(nil); power.hide(); yarn.remove(); SystemPointer.show()
     }
     private func makeLink() {
         link?.invalidate()
-        link = win.displayLink(target: self, selector: #selector(frame(_:)))
+        // A window display link stops firing when spacing moves the entire pet offscreen.
+        // Keep sampling the pointer even when the overlay is outside the display.
+        before = 0
+        link = NSScreen.screens.first?.displayLink(target: self, selector: #selector(frame(_:)))
         link?.add(to: .main, forMode: .common)       // .common keeps the cat alive while menus are open
     }
 
@@ -150,6 +158,7 @@ final class Overlay: NSObject {
         var m: MouseSample
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
+        m.screenTop = NSScreen.screens.first { $0.frame.contains(m.p) }?.frame.maxY
         if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.offsetX = CGFloat(model.offsetX); follower.offsetY = CGFloat(model.offsetY); follower.allowSleep = model.naps; follower.enabledReactions = model.enabledReactions; follower.toy = model.toy
