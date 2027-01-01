@@ -41,8 +41,12 @@ enum SystemVolume {
     }
 }
 
+private final class OverlayPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 func overlayWindow(_ size: CGSize, level: Int) -> NSWindow {
-    let w = NSPanel(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let w = OverlayPanel(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false; w.ignoresMouseEvents = true; w.hidesOnDeactivate = false; w.isReleasedWhenClosed = false
     w.level = NSWindow.Level(level); w.animationBehavior = .none
     w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
@@ -158,7 +162,6 @@ final class Overlay: NSObject {
         var m: MouseSample
         if let s = script { scriptT += dt; guard let x = s(scriptT) else { NSApp.terminate(nil); return }; m = x } else { m = sample() }
 
-        m.screenTop = NSScreen.screens.first { $0.frame.contains(m.p) }?.frame.maxY
         if model.hidePointer, script == nil { if tick % 6 == 0 { SystemPointer.hide() } } else { SystemPointer.show() }
         let k = CGFloat(model.size) / 100
         follower.size = k; follower.offsetX = CGFloat(model.offsetX); follower.offsetY = CGFloat(model.offsetY); follower.allowSleep = model.naps; follower.enabledReactions = model.enabledReactions; follower.toy = model.toy
